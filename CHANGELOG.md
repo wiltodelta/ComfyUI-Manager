@@ -132,7 +132,9 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
   prompt worker, and route handlers inside the event loop of the server. Only
   a call from a thread of the nodepack's own reached the page. The page is now
   asked from each of these places. The call returns at once, and the page is
-  asked as soon as the list of nodepacks is read.
+  asked as soon as the list of nodepacks is read. When the list cannot be
+  read, the server log says why in a line
+  `[ComfyUI Manager API] Failed to try install`.
 
 - An update of a nodepack whose fetch fails is reported as failed, on both
   servers and in `cm-cli update`. When the fetch failed, for example because
