@@ -351,11 +351,18 @@ export async function install_pip(packages) {
 		return;
 	}
 
-	const res = await api.fetchApi("/v2/customnode/install/pip", {
-		method: "POST",
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ packages: packages }),
-	});
+	let res;
+	try {
+		res = await api.fetchApi("/v2/customnode/install/pip", {
+			method: "POST",
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ packages: packages }),
+		});
+	}
+	catch(exception) {
+		show_message({ kind: "error", title: "Pip packages not scheduled", lists: [{ items: [{ name: packages, reason: String(exception) }] }] });
+		return;
+	}
 
 	if(res.status == 403) {
 		await handle403Response(res);
@@ -382,11 +389,18 @@ export async function install_via_git_url(url) {
 
 	show_message({ kind: "progress", title: "Installing nodepack", text: "Cloning the repository. This can take a minute.", detail: url });
 
-	const res = await api.fetchApi("/v2/customnode/install/git_url", {
-		method: "POST",
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ url: url }),
-	});
+	let res;
+	try {
+		res = await api.fetchApi("/v2/customnode/install/git_url", {
+			method: "POST",
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ url: url }),
+		});
+	}
+	catch(exception) {
+		show_message({ kind: "error", title: "Nodepack not installed", lists: [{ items: [{ name: url, reason: String(exception) }] }] });
+		return;
+	}
 
 	if(res.status == 403) {
 		await handle403Response(res);

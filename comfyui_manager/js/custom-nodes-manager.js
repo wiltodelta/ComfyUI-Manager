@@ -771,13 +771,20 @@ export class CustomNodesManager {
 			};
 		}
 
-		const response = await api.fetchApi(`/v2/customnode/import_fail_info`, {
-									method: 'POST',
-									headers: { 'Content-Type': 'application/json' },
-									body: JSON.stringify(info)
-								});
-
 		const name = textOfHTML(rowItem.title ?? '');
+		let response;
+		try {
+			response = await api.fetchApi(`/v2/customnode/import_fail_info`, {
+										method: 'POST',
+										headers: { 'Content-Type': 'application/json' },
+										body: JSON.stringify(info)
+									});
+		}
+		catch(exception) {
+			show_message({ kind: "error", title: "Import failed", text: "The error message could not be read.", lists: [{ items: [{ name, reason: String(exception) }] }] });
+			return;
+		}
+
 		if(response.status == 400) {
 			show_message({ kind: "error", title: "Import failed", text: `'${name}' failed to load when ComfyUI started. No error message was recorded.` });
 			return;
@@ -1546,13 +1553,21 @@ export class CustomNodesManager {
 
 		this.showLoading();
 		let res;
-		if(is_enable) {
-			res = await api.fetchApi(`/v2/customnode/disabled_versions/${node_id}`, { cache: "no-store" });
+		try {
+			if(is_enable) {
+				res = await api.fetchApi(`/v2/customnode/disabled_versions/${node_id}`, { cache: "no-store" });
+			}
+			else {
+				res = await api.fetchApi(`/v2/customnode/versions/${node_id}`, { cache: "no-store" });
+			}
 		}
-		else {
-			res = await api.fetchApi(`/v2/customnode/versions/${node_id}`, { cache: "no-store" });
+		catch(exception) {
+			show_message({ kind: "error", title: "Versions not loaded", text: "The versions of the nodepack could not be read from ComfyRegistry.", lists: [{ items: [{ name: textOfHTML(title), reason: String(exception) }] }] });
+			return;
 		}
-		this.hideLoading();
+		finally {
+			this.hideLoading();
+		}
 
 		if(res.status == 200) {
 			let obj = await res.json();
@@ -1701,7 +1716,7 @@ export class CustomNodesManager {
 				if (!Array.isArray(data?.failed)) throw new Error('Invalid batch response.');
 				({ failed, reasons = {} } = data);
 			} catch (error) {
-				errorMsg = `Failed to submit installation request: ${sanitizeHTML(String(error))}`;
+				errorMsg = `Request to the queue failed: ${sanitizeHTML(error.message)}`;
 				this.showError(errorMsg);
 				show_message({ kind: "error", title: "Request to the queue failed", text: "The queue may still have taken it.", hint: "Check the list before you try again.", detail: error.message });
 				target.classList.remove("cn-btn-loading");

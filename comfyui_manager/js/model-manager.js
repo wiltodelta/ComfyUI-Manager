@@ -488,7 +488,7 @@ export class ModelManager {
 			if (!Array.isArray(data?.failed)) throw new Error('Invalid batch response.');
 			({ failed, reasons = {} } = data);
 		} catch (error) {
-			errorMsg = `Failed to submit installation request: ${sanitizeHTML(String(error))}`;
+			errorMsg = `Request to the queue failed: ${sanitizeHTML(error.message)}`;
 			this.showError(errorMsg);
 			show_message({ kind: "error", title: "Request to the queue failed", text: "The queue may still have taken it.", hint: "Check the list before you try again.", detail: error.message });
 			this.endInstall(batch_id);
