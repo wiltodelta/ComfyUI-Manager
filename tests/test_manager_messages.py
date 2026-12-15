@@ -470,6 +470,10 @@ def in_snapshot_manager(button):
     return drive
 
 
+def click_in_menu(name):
+    return lambda page: page.get_by_role("button", name=name, exact=True).click()
+
+
 def update_all(page):
     page.get_by_role("button", name="Update All", exact=True).click()
     finish(page, {"comfyui-techstoolz": UPDATED})
@@ -498,6 +502,12 @@ MESSAGES = [
             ("'Off Pack' was enabled. Other tasks are still running, so ComfyUI did not restart.", "Restart ComfyUI when they are done.")),
     Message("rebooting", ("cm-api.js", '{ kind: "progress", title: "Restarting ComfyUI"'), f"{ENABLE}; the restart is sent",
             ask_for(OFF_PACK, remaining=1), "progress", "Restarting ComfyUI", ("This page reconnects when ComfyUI is back.",)),
+    Message("update-comfyui-unanswered", ("comfyui-manager.js", '{ kind: "error", title: "Request to the queue failed"'), "Update ComfyUI, no answer",
+            click_in_menu("Update ComfyUI"), "error", "Request to the queue failed", ("The queue may still have taken it.", "Failed to fetch"),
+            answers={BATCH: {"fails": True}}),
+    Message("update-all-unanswered", ("comfyui-manager.js", '{ kind: "error", title: "Request to the queue failed"'), "Update All, no answer",
+            click_in_menu("Update All"), "error", "Request to the queue failed", ("The queue may still have taken it.", "Failed to fetch"),
+            answers={BATCH: {"fails": True}}),
     Message("update-all", ("comfyui-manager.js", '{ kind, title, text: summary'), "Update All, when the queue ends",
             update_all, "done", "Update All", ("Updated", "ComfyUI-TechsToolz"), restart=True),
     Message("refused", ("common.js", '{ title: "Not allowed", text: reason'), "Install PIP packages, refused by its own setting",
@@ -509,18 +519,28 @@ MESSAGES = [
     Message("pip-processed", ("common.js", '{ kind: "done", title: "Pip packages scheduled"'), "Install PIP packages, accepted",
             lambda page: install_pip(page, "verify-package"), "done", "Pip packages scheduled",
             ("They are installed when ComfyUI starts again.", "verify-package"), restart=True),
-    Message("pip-failed", ("common.js", '{ kind: "error", title: "Pip packages not scheduled"'), "Install PIP packages, any other answer",
+    Message("pip-failed", ("common.js", '{ kind: "error", title: "Pip packages not scheduled", lists: [{ items: [{ name: packages, reason: await'),
+            "Install PIP packages, any other answer",
             lambda page: install_pip(page, "verify-package"), "error", "Pip packages not scheduled", ("verify-package", "the packages are not valid"),
             answers={PIP: {"status": 400, "json": "the packages are not valid", **PLAIN_TEXT}}),
+    Message("pip-unanswered", ("common.js", '{ kind: "error", title: "Pip packages not scheduled", lists: [{ items: [{ name: packages, reason: String'),
+            "Install PIP packages, no answer",
+            lambda page: install_pip(page, "verify-package"), "error", "Pip packages not scheduled", ("verify-package", "Failed to fetch"),
+            answers={PIP: {"fails": True}}),
     Message("git-url-invalid", ("common.js", '{ kind: "error", title: "Invalid Git URL"'), "Install via Git URL with an address that is not one",
             lambda page: install_by_git_url(page, "not an address"), "error", "Invalid Git URL", ("Enter the address of a Git repository", "not an address")),
     Message("git-url-wait", ("common.js", '{ kind: "progress", title: "Installing nodepack"'), "Install via Git URL, while the server works",
             lambda page: install_by_git_url(page, URL), "progress", "Installing nodepack", ("Cloning the repository.", URL)),
     Message("git-url-installed", ("common.js", '{ kind: "done", title: "Nodepack installed"'), "Install via Git URL, installed",
             lambda page: install_by_git_url(page, URL), "done", "Nodepack installed", ("The nodepack was installed from its Git URL.", URL), restart=True),
-    Message("git-url-failed", ("common.js", '{ kind: "error", title: "Nodepack not installed"'), "Install via Git URL, failed",
+    Message("git-url-failed", ("common.js", '{ kind: "error", title: "Nodepack not installed", lists: [{ items: [{ name: url, reason: await'),
+            "Install via Git URL, failed",
             lambda page: install_by_git_url(page, URL), "error", "Nodepack not installed", (URL, CLONE_FAILED, CHECK_THE_ADDRESS),
             unsaid=("terminal log", "Install(git-clone)"), answers={GIT_URL: {"status": 400, "json": CLONE_FAILED, **PLAIN_TEXT}}),
+    Message("git-url-unanswered", ("common.js", '{ kind: "error", title: "Nodepack not installed", lists: [{ items: [{ name: url, reason: String'),
+            "Install via Git URL, no answer",
+            lambda page: install_by_git_url(page, URL), "error", "Nodepack not installed", (URL, "Failed to fetch"),
+            unsaid=("Cloning the repository.",), answers={GIT_URL: {"fails": True}}),
     Message("git-url-already", ("common.js", '{ kind: "info", title: "Nodepack already installed"'), "Install via Git URL of a nodepack that is installed",
             lambda page: install_by_git_url(page, URL), "info", "Nodepack already installed",
             ("The nodepack is already installed, so nothing was changed.", URL), unsaid=("Restart",), answers={GIT_URL: {"json": {"changed": False}}}),
@@ -528,16 +548,23 @@ MESSAGES = [
             "IMPORT FAILED of a row, for a nodepack the server recorded no error of", click_in_custom_nodes_manager(".cn-btn-import-failed"),
             "error", "Import failed", ("'Broken Pack' failed to load when ComfyUI started. No error message was recorded.",),
             answers={"/v2/customnode/import_fail_info": {"status": 400}}),
-    Message("import-fail-unreadable", ("custom-nodes-manager.js", '{ kind: "error", title: "Import failed", text: "The error message could not be read."'),
+    Message("import-fail-unreadable", ("custom-nodes-manager.js", '{ kind: "error", title: "Import failed", text: "The error message could not be read.", lists: [{ items: [{ name, reason: await'),
             "IMPORT FAILED of a row, and the server fails", click_in_custom_nodes_manager(".cn-btn-import-failed"),
             "error", "Import failed", ("The error message could not be read.", "Broken Pack", "HTTP 500"),
             answers={"/v2/customnode/import_fail_info": {"status": 500}}),
+    Message("import-fail-unanswered", ("custom-nodes-manager.js", '{ kind: "error", title: "Import failed", text: "The error message could not be read.", lists: [{ items: [{ name, reason: String'),
+            "IMPORT FAILED of a row, no answer", click_in_custom_nodes_manager(".cn-btn-import-failed"),
+            "error", "Import failed", ("The error message could not be read.", "Broken Pack", "Failed to fetch"),
+            answers={"/v2/customnode/import_fail_info": {"fails": True}}),
     Message("import-fail", ("custom-nodes-manager.js", "{ kind: \"error\", title: \"Import failed\", text: `'${name}' failed to load when ComfyUI started.`, detail"),
             "IMPORT FAILED of a row", click_in_custom_nodes_manager(".cn-btn-import-failed"),
             "error", "Import failed", ("'Broken Pack' failed to load when ComfyUI started.", "ImportError: no module named gguf"), answers=IMPORT_FAIL_INFO),
     Message("invalid-installation", ("custom-nodes-manager.js", '{ kind: "warning", title: "Invalid installation"'), "INVALID INSTALLATION of a row",
             click_in_custom_nodes_manager(".cn-btn-invalid-installation"), "warning", "Invalid installation",
             ("Loose Pack", "was not installed through ComfyUI-Manager, or its installation is damaged", "click Reinstall in the Action column")),
+    Message("versions-unanswered", ("custom-nodes-manager.js", '{ kind: "error", title: "Versions not loaded"'), "Install of a registry row, no answer",
+            click_in_custom_nodes_manager(".cn-manager-grid button[mode='install']", NEW_PACK), "error", "Versions not loaded",
+            ("could not be read from ComfyRegistry", "New Pack", "Failed to fetch"), answers={"/v2/customnode/versions/comfyui-new": {"fails": True}}),
     Message("versions-failed", ("custom-nodes-manager.js", '{ kind: "error", title: "Versions not loaded"'), "Install of a registry row, its versions cannot be read",
             click_in_custom_nodes_manager(".cn-manager-grid button[mode='install']", NEW_PACK), "error", "Versions not loaded",
             ("could not be read from ComfyRegistry", "New Pack", "HTTP 500"), answers={"/v2/customnode/versions/comfyui-new": {"status": 500}}),
@@ -683,8 +710,29 @@ def test_a_request_to_the_queue_that_failed_says_so_and_not_what_became_of_the_r
     assert kind_of(box) == "error"
     assert box.locator(".cm-message-body > p:not(.cm-message-hint)").all_inner_texts() == ["The queue may still have taken it."]
     assert box.locator(".cm-message-hint").inner_text() == "Check the list before you try again."
-    assert box.locator(".cm-message-detail pre").text_content().strip() != ""
+    detail = box.locator(".cm-message-detail pre").text_content().strip()
+    assert detail != ""
+    assert page.locator(".cn-manager-message, .cmm-manager-message").filter(visible=True).inner_text() == f"Request to the queue failed: {detail}"
     assert page.locator(".cn-btn-loading, .cmm-btn-loading").count() == 0
+
+
+def test_versions_that_get_no_answer_leave_the_list_usable(page):
+    open_menu(page)
+    page.evaluate("(path) => (window.unreachable ??= []).push(path)", "/v2/customnode/versions/comfyui-new")
+    click_in_custom_nodes_manager(".cn-manager-grid button[mode='install']", NEW_PACK)(page)
+
+    message(page, "Versions not loaded")
+    assert page.locator(".cn-manager-keywords").is_enabled()
+
+
+@pytest.mark.parametrize("button", ["Update ComfyUI", "Update All"])
+def test_an_update_that_gets_no_answer_leaves_the_buttons_of_the_menu_as_they_were(page, button):
+    open_menu(page)
+    page.evaluate("(path) => (window.unreachable ??= []).push(path)", BATCH)
+    page.get_by_role("button", name=button, exact=True).click()
+
+    message(page, "Request to the queue failed")
+    assert {"Update All", "Update ComfyUI", "Switch ComfyUI"} <= set(page.locator("#cm-manager-dialog button:enabled").all_inner_texts())
 
 
 def show_models_again(page):
