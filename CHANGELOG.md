@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### A click whose request gets no answer says so
+
+When a request of a click got no answer, for example because ComfyUI was
+stopped, the page showed nothing. **IMPORT FAILED** of a row, **Install**,
+**Disable** and the other actions of a row and of a selection, **Install** of
+a model, **Uninstall** of the Node Usage Analyzer, **Install via Git URL**,
+**Install PIP packages**, **Update ComfyUI**, **Update All**, **Switch
+ComfyUI**, **Share** and **Save** of the component builder said nothing. **Install** of a
+registry nodepack left the Custom Nodes Manager loading, an action whose
+request failed after its first one left its button loading, **Update
+ComfyUI** and **Update All** left the buttons of the menu disabled, and
+**Switch ComfyUI** stayed grey. Each now shows the message it shows for a
+failed answer, with the error as the reason, and the list and the buttons are
+usable again. An action of the queue shows **Request to the queue failed**,
+and the red line under the Custom Nodes Manager and the Model Manager says
+the same with the reason.
+
 ### A failed update gives back the local changes of a nodepack
 
 An update of a git nodepack, and an update of ComfyUI that pulls its branch,

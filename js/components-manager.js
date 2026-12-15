@@ -226,13 +226,20 @@ async function save_as_component(node, version, author, prefix, nodename, packna
 	pack_map[packname] = component_name;
 	rpack_map[component_name] = subgraph;
 
-	const res = await api.fetchApi('/manager/component/save', {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify(body),
-		});
+	let res;
+	try {
+		res = await api.fetchApi('/manager/component/save', {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+				},
+				body: JSON.stringify(body),
+			});
+	}
+	catch(exception) {
+		show_message({ kind: "error", title: "Component not saved", lists: [{ items: [{ name: component_name, reason: String(exception) }] }] });
+		return;
+	}
 
 	if(res.status == 200) {
 		storeGroupNode(component_name, subgraph);

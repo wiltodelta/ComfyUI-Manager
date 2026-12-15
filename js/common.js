@@ -338,11 +338,18 @@ export async function install_pip(packages) {
 		return;
 	}
 
-	const res = await api.fetchApi("/customnode/install/pip", {
-		method: "POST",
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ packages: packages }),
-	});
+	let res;
+	try {
+		res = await api.fetchApi("/customnode/install/pip", {
+			method: "POST",
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ packages: packages }),
+		});
+	}
+	catch(exception) {
+		show_message({ kind: "error", title: "Pip packages not scheduled", lists: [{ items: [{ name: packages, reason: String(exception) }] }] });
+		return;
+	}
 
 	if(res.status == 403) {
 		await handle403Response(res);
@@ -369,11 +376,18 @@ export async function install_via_git_url(url) {
 
 	show_message({ kind: "progress", title: "Installing nodepack", text: "Cloning the repository. This can take a minute.", detail: url });
 
-	const res = await api.fetchApi("/customnode/install/git_url", {
-		method: "POST",
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ url: url }),
-	});
+	let res;
+	try {
+		res = await api.fetchApi("/customnode/install/git_url", {
+			method: "POST",
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ url: url }),
+		});
+	}
+	catch(exception) {
+		show_message({ kind: "error", title: "Nodepack not installed", lists: [{ items: [{ name: url, reason: String(exception) }] }] });
+		return;
+	}
 
 	if(res.status == 403) {
 		await handle403Response(res);
@@ -812,72 +826,80 @@ export async function uninstallNodes(nodeList, options = {}) {
 		mode = 'default'
 	} = options;
 
-	// Check if queue is busy
-	let stats = await api.fetchApi('/manager/queue/status');
-	stats = await stats.json();
-	if (stats.is_processing) {
-		customAlert(`[ComfyUI-Manager] There are already tasks in progress. Please try again after it is completed. (${stats.done_count}/${stats.total_count})`);
-		return { success: false, error: 'Queue is busy' };
-	}
-
-	// Confirmation dialog for uninstall
-	const confirmed = await customConfirm(`Are you sure uninstall ${title}?`);
-	if (!confirmed) {
-		return { success: false, error: 'User cancelled' };
-	}
-
-	let errorMsg = "";
-	let failure;
-	let target_items = [];
-
-	await api.fetchApi('/manager/queue/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
-
-	for (const nodeItem of nodeList) {
-		target_items.push(nodeItem);
-
-		// Titles are escaped by the caller; the name fallback is a raw pack key.
-		const displayTitle = nodeItem.title || sanitizeHTML(String(nodeItem.name));
-		onProgress(`Uninstall ${displayTitle} ...`);
-
-		const data = nodeItem.originalData || nodeItem;
-		data.channel = channel;
-		data.mode = mode;
-		data.ui_id = nodeItem.hash || md5(nodeItem.name || nodeItem.title);
-
-		const res = await api.fetchApi(`/manager/queue/uninstall`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(data)
-		});
-
-		if (res.status != 200) {
-			const { kind, reason } = await failureOf(res);
-			failure = { name: textOfHTML(displayTitle), kind, reason };
-			errorMsg = `'${displayTitle}': ${sanitizeHTML(failure.reason)}\n`;
-			break;
+	try {
+		// Check if queue is busy
+		let stats = await api.fetchApi('/manager/queue/status');
+		stats = await stats.json();
+		if (stats.is_processing) {
+			customAlert(`[ComfyUI-Manager] There are already tasks in progress. Please try again after it is completed. (${stats.done_count}/${stats.total_count})`);
+			return { success: false, error: 'Queue is busy' };
 		}
-	}
 
-	if (errorMsg) {
-		onError(errorMsg);
-		show_message({ kind: failure.kind, title: "Nodepack not uninstalled", lists: [{ items: [failure] }] });
-		return { success: false, error: errorMsg, targets: target_items };
-	} else {
-		// the queue endpoints are POST-only - a GET here silently fails to start the
-		// worker, leaving every queued uninstall sitting untouched in the queue
-		// 200 = worker started, 201 = a worker was already running and will pick up
-		// the items just queued - both mean the uninstall is under way
-		const startRes = await api.fetchApi('/manager/queue/start', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
-		if (startRes.status !== 200 && startRes.status !== 201) {
-			errorMsg = `Couldn't start the uninstall queue (HTTP ${startRes.status}). Nothing was uninstalled.\n`;
+		// Confirmation dialog for uninstall
+		const confirmed = await customConfirm(`Are you sure uninstall ${title}?`);
+		if (!confirmed) {
+			return { success: false, error: 'User cancelled' };
+		}
+
+		let errorMsg = "";
+		let failure;
+		let target_items = [];
+
+		await api.fetchApi('/manager/queue/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+
+		for (const nodeItem of nodeList) {
+			target_items.push(nodeItem);
+
+			// Titles are escaped by the caller; the name fallback is a raw pack key.
+			const displayTitle = nodeItem.title || sanitizeHTML(String(nodeItem.name));
+			onProgress(`Uninstall ${displayTitle} ...`);
+
+			const data = nodeItem.originalData || nodeItem;
+			data.channel = channel;
+			data.mode = mode;
+			data.ui_id = nodeItem.hash || md5(nodeItem.name || nodeItem.title);
+
+			const res = await api.fetchApi(`/manager/queue/uninstall`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(data)
+			});
+
+			if (res.status != 200) {
+				const { kind, reason } = await failureOf(res);
+				failure = { name: textOfHTML(displayTitle), kind, reason };
+				errorMsg = `'${displayTitle}': ${sanitizeHTML(failure.reason)}\n`;
+				break;
+			}
+		}
+
+		if (errorMsg) {
 			onError(errorMsg);
-			show_message({ kind: "error", title: "Nodepack not uninstalled", text: "The queue did not start, so nothing was uninstalled.", detail: await failureReason(startRes) });
+			show_message({ kind: failure.kind, title: "Nodepack not uninstalled", lists: [{ items: [failure] }] });
 			return { success: false, error: errorMsg, targets: target_items };
-		}
+		} else {
+			// the queue endpoints are POST-only - a GET here silently fails to start the
+			// worker, leaving every queued uninstall sitting untouched in the queue
+			// 200 = worker started, 201 = a worker was already running and will pick up
+			// the items just queued - both mean the uninstall is under way
+			const startRes = await api.fetchApi('/manager/queue/start', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+			if (startRes.status !== 200 && startRes.status !== 201) {
+				errorMsg = `Couldn't start the uninstall queue (HTTP ${startRes.status}). Nothing was uninstalled.\n`;
+				onError(errorMsg);
+				show_message({ kind: "error", title: "Nodepack not uninstalled", text: "The queue did not start, so nothing was uninstalled.", detail: await failureReason(startRes) });
+				return { success: false, error: errorMsg, targets: target_items };
+			}
 
-		onSuccess(target_items);
-		showTerminal();
-		return { success: true, targets: target_items };
+			onSuccess(target_items);
+			showTerminal();
+			return { success: true, targets: target_items };
+		}
+	}
+	catch(exception) {
+		const errorMsg = `Request to the queue failed: ${sanitizeHTML(exception.message)}`;
+		onError(errorMsg);
+		show_message({ kind: "error", title: "Request to the queue failed", text: "The queue may still have taken it.", hint: "Check the list before you try again.", detail: exception.message });
+		return { success: false, error: errorMsg };
 	}
 }
 
