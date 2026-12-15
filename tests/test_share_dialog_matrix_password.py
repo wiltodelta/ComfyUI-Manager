@@ -22,6 +22,7 @@ SCRIPTS = {
                     if(window.saved) return {status: 200, json: async () => window.saved};
                     return {status: 404, json: async () => { throw new SyntaxError('Unexpected end of JSON input'); }};
                 }
+                if(path == '/manager/share' && window.unanswered) throw new TypeError('Failed to fetch');
                 return {status: 200, json: async () => ({matrix: {success: true}})};
             }
         };
@@ -222,3 +223,13 @@ def test_sharing_without_matrix_needs_no_account(page):
 
     assert page.alerts == []
     assert page.evaluate("window.requested.at(-1).body.share_destinations") == []
+
+
+def test_a_share_that_gets_no_answer_says_it_failed(page):
+    open_dialog(page, None)
+    page.evaluate("window.unanswered = true")
+
+    share_to_matrix(page, matrix=False)
+
+    assert page.alerts == ["Failed to share your art. Please try again."]
+    assert page.errors == []
