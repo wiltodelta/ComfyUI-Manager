@@ -128,8 +128,10 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
   URL**, **Install PIP packages**, **Update ComfyUI**, **Update All**,
   **Switch ComfyUI** and **Share** showed nothing; **Install** of a registry nodepack also
   left the Custom Nodes Manager loading, and **Switch ComfyUI** stayed grey.
-  Each now shows the message it shows for a failed answer, with the error as
-  the reason, and the list and the buttons are usable again. **Update
+  Each now shows the message it shows for a failed answer, and the list and
+  the buttons are usable again. A message of the Manager's own dialog has the
+  error as its reason; **Switch ComfyUI** and **Share** show their alert,
+  which has none. **Update
   ComfyUI** and **Update All** show **Request to the queue failed**, as an
   action on rows does. The red line under the Custom Nodes Manager and the
   Model Manager said `Failed to submit installation request` after any action
