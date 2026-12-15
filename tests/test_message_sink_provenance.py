@@ -375,7 +375,9 @@ class HtmlByDesignSinkTest(unittest.TestCase):
                 '`Failed to get custom node mappings: ${sanitizeHTML(String(res.error))}`);',
                 '`Failed to get workflow data: ${sanitizeHTML(String(result.error))}`);',
                 'res.status === 403 && res.detail ? sanitizeHTML(res.detail) : "Failed to get nodepack list.");',
+                '`Request to the queue failed: ${sanitizeHTML(exception.message)}`);',
             },
+            "model-manager.js": {'`Request to the queue failed: ${sanitizeHTML(exception.message)}`);'},
             "node-usage-analyzer.js": {'sanitizeHTML(String(result.error)));'},
         }
         for name, lineno, _receiver, method, arg in self.sites:
@@ -412,7 +414,8 @@ class HtmlByDesignSinkTest(unittest.TestCase):
                 "errorMsg = `'${sanitizeHTML(String(item.name))}': ${sanitizeHTML(failure.reason)}\\n`;", queue_error,
             },
             "common.js": common | {"errorMsg = `'${displayTitle}': ${sanitizeHTML(failure.reason)}\\n`;",
-                                   "errorMsg = `Couldn't start the uninstall queue (HTTP ${startRes.status}). Nothing was uninstalled.\\n`;"},
+                                   "errorMsg = `Couldn't start the uninstall queue (HTTP ${startRes.status}). Nothing was uninstalled.\\n`;",
+                                   "errorMsg = `Request to the queue failed: ${sanitizeHTML(exception.message)}`;"},
         }
         mutations = re.compile(r"(?<![\w$.])errorMsg\s*(?:[+*/%&|^?-]*=(?!=)|\+\+|--)[^;]*;")
         for name, statements in expected.items():
