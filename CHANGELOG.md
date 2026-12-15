@@ -14,8 +14,10 @@ registry nodepack left the Custom Nodes Manager loading, an action whose
 request failed after its first one left its button loading, **Update
 ComfyUI** and **Update All** left the buttons of the menu disabled, and
 **Switch ComfyUI** stayed grey. Each now shows the message it shows for a
-failed answer, with the error as the reason, and the list and the buttons are
-usable again. An action of the queue shows **Request to the queue failed**,
+failed answer, and the list and the buttons are usable again. A message of
+the Manager's own dialog has the error as its reason; **Switch ComfyUI** and
+**Share** show their alert, which has none. An action of the queue shows
+**Request to the queue failed**,
 and the red line under the Custom Nodes Manager and the Model Manager says
 the same with the reason.
 
