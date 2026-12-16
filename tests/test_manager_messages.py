@@ -16,6 +16,7 @@ GIT_URL = "/customnode/install/git_url"
 PIP = "/customnode/install/pip"
 URL = "https://example.test/someone/pack"
 PLAIN_TEXT = {"contentType": "text/plain"}
+NO_CONNECTION = "No connection to ComfyUI"
 
 
 def message(page, title):
@@ -27,6 +28,15 @@ def message(page, title):
     assert [error for error in page.evaluate("errors") if "ResizeObserver loop" not in error] == []
     assert page.locator(".comfy-modal").filter(visible=True).count() == 0
     return page.locator(MESSAGE)
+
+
+def no_connection(page):
+    box = message(page, NO_CONNECTION)
+    assert kind_of(box) == "error"
+    assert box.locator(".cm-message-body > p").all_inner_texts() == ["ComfyUI does not answer, so this cannot be done now.",
+                                                                     "Check that ComfyUI is running, then try again."]
+    assert box.locator(".cm-message-detail pre").text_content() == "Failed to fetch"
+    assert box.locator(".cm-message-list").count() == 0
 
 
 def kind_of(box):
@@ -190,6 +200,7 @@ TRY_INSTALL = """
         target: {title: 'Other Pack', installed: 'Disabled', files: ['%s'], id: 'other-pack'}}}));
 """ % PACK_URL
 QUEUE_IDLE = {"/manager/queue/status": {"json": {"is_processing": False}}}
+QUEUE_UNREADABLE = {"/manager/queue/status": {"status": 500, "unreadable": True}}
 UNINSTALL = """
     const { uninstallNodes } = await mod('common.js');
     await uninstallNodes([{title: 'Some Pack', name: 'some-pack'}]);
@@ -312,12 +323,6 @@ MESSAGES = [
             QUEUE_ENDS % "model_result: {}, nodepack_result: {[md5('other-pack')]: 'success'}" + "const { md5 } = await mod('common.js');" + TRY_INSTALL,
             "progress", "Restarting ComfyUI", ("This page reconnects when ComfyUI is back.",),
             answers={"/customnode/getlist": {"json": {"channel": "default", "node_packs": {"other-pack": OTHER_PACK}}}, **QUEUE_IDLE}),
-    Message("update-comfyui-unanswered", ("comfyui-manager.js", '{ kind: "error", title: "Request to the queue failed"'), "Update ComfyUI, and no answer comes",
-            MENU_BUTTON % ("Update ComfyUI", "Update ComfyUI"), "error", "Request to the queue failed", ("The queue may still have taken it.", "Failed to fetch"),
-            answers={**{route: {"json": answer} for route, answer in ANSWERS.items()}, "/manager/queue/update_comfyui": {"fails": True}}),
-    Message("update-all-unanswered", ("comfyui-manager.js", '{ kind: "error", title: "Request to the queue failed"'), "Update All, and no answer comes",
-            MENU_BUTTON % ("Update All", "Update All"), "error", "Request to the queue failed", ("The queue may still have taken it.", "Failed to fetch"),
-            answers={**{route: {"json": answer} for route, answer in ANSWERS.items()}, "/manager/queue/update_all": {"fails": True}}),
     Message("update-all", ("comfyui-manager.js", '{ kind, title, text: summary'), "Update All of the menu ends",
             UPDATE_ALL, "done", "Update All", ("Updated", "ComfyUI-TechsToolz"), restart=True,
             answers={route: {"json": answer} for route, answer in ANSWERS.items()}),
@@ -332,12 +337,7 @@ MESSAGES = [
     Message("pip-processed", ("common.js", '{ kind: "done", title: "Pip packages scheduled"'), "Install PIP packages",
             "const { install_pip } = await mod('common.js'); await install_pip('verify-package');",
             "done", "Pip packages scheduled", ("They are installed when ComfyUI starts again.", "verify-package"), restart=True),
-    Message("pip-unanswered", ("common.js", '{ kind: "error", title: "Pip packages not scheduled", lists: [{ items: [{ name: packages, reason: String'),
-            "Install PIP packages, and no answer comes",
-            "const { install_pip } = await mod('common.js'); await install_pip('verify-package');",
-            "error", "Pip packages not scheduled", ("verify-package", "Failed to fetch"), answers={PIP: {"fails": True}}),
-    Message("pip-failed", ("common.js", '{ kind: "error", title: "Pip packages not scheduled", lists: [{ items: [{ name: packages, reason: await'),
-            "Install PIP packages, and the server fails",
+    Message("pip-failed", ("common.js", '{ kind: "error", title: "Pip packages not scheduled"'), "Install PIP packages, and the server fails",
             "const { install_pip } = await mod('common.js'); await install_pip('verify-package');",
             "error", "Pip packages not scheduled", ("verify-package", "the packages are not valid"),
             answers={PIP: {"status": 400, "text": "the packages are not valid", **PLAIN_TEXT}}),
@@ -350,12 +350,7 @@ MESSAGES = [
     Message("git-url-installed", ("common.js", '{ kind: "done", title: "Nodepack installed"'), "Install via Git URL",
             f"const {{ install_via_git_url }} = await mod('common.js'); await install_via_git_url('{URL}');",
             "done", "Nodepack installed", ("The nodepack was installed from its Git URL.", URL), restart=True),
-    Message("git-url-unanswered", ("common.js", '{ kind: "error", title: "Nodepack not installed", lists: [{ items: [{ name: url, reason: String'),
-            "Install via Git URL, and no answer comes",
-            f"const {{ install_via_git_url }} = await mod('common.js'); await install_via_git_url('{URL}');",
-            "error", "Nodepack not installed", (URL, "Failed to fetch"), answers={GIT_URL: {"fails": True}}),
-    Message("git-url-failed", ("common.js", '{ kind: "error", title: "Nodepack not installed", lists: [{ items: [{ name: url, reason: await'),
-            "Install via Git URL, and the server fails",
+    Message("git-url-failed", ("common.js", '{ kind: "error", title: "Nodepack not installed"'), "Install via Git URL, and the server fails",
             f"const {{ install_via_git_url }} = await mod('common.js'); await install_via_git_url('{URL}');",
             "error", "Nodepack not installed", (URL, CLONE_FAILED, CHECK_THE_ADDRESS),
             answers={GIT_URL: {"status": 400, "text": CLONE_FAILED, **PLAIN_TEXT}}),
@@ -369,16 +364,18 @@ MESSAGES = [
     Message("uninstall-not-started", ("common.js", '{ kind: "error", title: "Nodepack not uninstalled", text:'), "Uninstall, and the queue does not start",
             UNINSTALL, "error", "Nodepack not uninstalled", ("The queue did not start, so nothing was uninstalled.", "HTTP 500"),
             answers={"/manager/queue/start": {"status": 500}, **QUEUE_IDLE}),
-    Message("uninstall-unanswered", ("common.js", '{ kind: "error", title: "Request to the queue failed"'), "Uninstall, and no answer comes",
-            UNINSTALL, "error", "Request to the queue failed", ("The queue may still have taken it.", "Failed to fetch"),
-            answers={"/manager/queue/status": {"fails": True}}),
+    Message("uninstall-queue-unreadable", ("common.js", '{ kind: "error", title: "Request to the queue failed"'),
+            "Uninstall, and the answer about the queue cannot be read",
+            UNINSTALL, "error", "Request to the queue failed", ("The queue may still have taken it.", "Unexpected end of JSON input"),
+            answers=QUEUE_UNREADABLE),
     Message("component-saved", ("components-manager.js", '{ kind: "done", title: "Component saved"'),
             "Save of the component builder", SAVE_COMPONENT, "done", "Component saved", ("'pack::Pack Node' is saved into this file:", "components/pack.json"),
             answers={"/manager/component/save": {"text": "components/pack.json"}}),
-    Message("component-save-unanswered", ("components-manager.js", '{ kind: "error", title: "Component not saved", lists: [{ items: [{ name: component_name, reason: String'),
-            "Save of the component builder, and no answer comes", SAVE_COMPONENT, "error", "Component not saved", ("pack::Pack Node", "Failed to fetch"),
+    Message("component-save-unanswered", ("common.js", '{ kind: "error", title: NO_CONNECTION'),
+            "Save of the component builder, and no answer comes", SAVE_COMPONENT, "error", NO_CONNECTION,
+            ("ComfyUI does not answer, so this cannot be done now.", "Check that ComfyUI is running, then try again.", "Failed to fetch"),
             answers={"/manager/component/save": {"fails": True}}),
-    Message("component-save-failed", ("components-manager.js", '{ kind: "error", title: "Component not saved", lists: [{ items: [{ name: component_name, reason: await'),
+    Message("component-save-failed", ("components-manager.js", '{ kind: "error", title: "Component not saved"'),
             "Save of the component builder, and the server fails", SAVE_COMPONENT, "error", "Component not saved", ("pack::Pack Node", "HTTP 500"),
             answers={"/manager/component/save": {"status": 500}}),
     Message("components-saved", ("components-manager.js", '{ kind: "done", title: "Components saved"'), "paste of components, saved",
@@ -389,10 +386,6 @@ MESSAGES = [
             "IMPORT FAILED of a row, for a nodepack the server recorded no error of", ROW_BUTTON % ".cn-btn-import-failed",
             "error", "Import failed", ("'Pack X' failed to load when ComfyUI started. No error message was recorded.",),
             answers={**node_list(row_pack(state="enabled", **{"import-fail": True})), "/customnode/import_fail_info": {"status": 400}}),
-    Message("import-fail-unanswered", ("custom-nodes-manager.js", '{ kind: "error", title: "Import failed", text: "The error message could not be read."'),
-            "IMPORT FAILED of a row, and no answer comes", ROW_BUTTON % ".cn-btn-import-failed",
-            "error", "Import failed", ("The error message could not be read.", "Pack X", "Failed to fetch"),
-            answers={**node_list(row_pack(state="enabled", **{"import-fail": True})), "/customnode/import_fail_info": {"fails": True}}),
     Message("import-fail-unreadable", ("custom-nodes-manager.js", '{ kind: "error", title: "Import failed", text: "The error message could not be read."'),
             "IMPORT FAILED of a row, and the server fails", ROW_BUTTON % ".cn-btn-import-failed",
             "error", "Import failed", ("The error message could not be read.", "Pack X", "HTTP 500"),
@@ -406,9 +399,6 @@ MESSAGES = [
             ROW_BUTTON % ".cn-btn-invalid-installation", "warning", "Invalid installation",
             ("Pack X", "was not installed through ComfyUI-Manager, or its installation is damaged", "click Reinstall in the Action column"),
             answers=node_list(row_pack(state="enabled", **{"invalid-installation": True}))),
-    Message("versions-unanswered", ("custom-nodes-manager.js", '{ kind: "error", title: "Versions not loaded"'), "Install of a registry nodepack, and no answer comes",
-            ROW_BUTTON % "button[mode=\"install\"]", "error", "Versions not loaded", ("could not be read from ComfyRegistry", "Pack X", "Failed to fetch"),
-            answers={**node_list(row_pack(version="1.0.0", cnr_latest="1.0.0")), "/customnode/versions/pack-x": {"fails": True}}),
     Message("versions-failed", ("custom-nodes-manager.js", '{ kind: "error", title: "Versions not loaded"'), "Install of a registry nodepack, and its versions cannot be read",
             ROW_BUTTON % "button[mode=\"install\"]", "error", "Versions not loaded", ("could not be read from ComfyRegistry", "Pack X", "HTTP 500"),
             answers={**node_list(row_pack(version="1.0.0", cnr_latest="1.0.0")), "/customnode/versions/pack-x": {"status": 500}}),
@@ -419,10 +409,11 @@ MESSAGES = [
             QUEUE_ENDS % "model_result: {}, nodepack_result: {[cnm.install_context.targets[0].hash]: 'the clone failed'}"
             + ROW_BUTTON % "button[mode=\"install\"]",
             "error", "Nodepack not installed", ("Pack X", "the clone failed"), answers=node_list(row_pack())),
-    Message("install-unanswered", ("custom-nodes-manager.js", '{ kind: "error", title: "Request to the queue failed"'), "Install of a row, and no answer comes",
+    Message("install-queue-unreadable", ("custom-nodes-manager.js", '{ kind: "error", title: "Request to the queue failed"'),
+            "Install of a row, and the answer about the queue cannot be read",
             ROW_BUTTON % "button[mode=\"install\"]", "error", "Request to the queue failed",
-            ("The queue may still have taken it.", "Check the list before you try again.", "Failed to fetch"),
-            answers={**node_list(row_pack()), "/manager/queue/status": {"fails": True}}),
+            ("The queue may still have taken it.", "Check the list before you try again.", "Unexpected end of JSON input"),
+            answers={**node_list(row_pack()), **QUEUE_UNREADABLE}),
     Message("registry-list", ("custom-nodes-manager.js", '{ kind: "warning", title: "Nodepacks not found"'),
             "Install Missing Custom Nodes with a node whose id the registry does not have",
             "app.graph._nodes = [{type: 'NowhereNode', properties: {cnr_id: 'comfyui-nowhere', ver: '1.0.0'}}];" + NODE_LIST % "MISSING",
@@ -431,9 +422,11 @@ MESSAGES = [
     Message("model-refused", ("model-manager.js", '{ kind: failure.kind, title: "Model not installed"'), "Install of a model, and the server refuses the task",
             MODEL_LIST, "error", "Model not installed", ("Model A", "no space"),
             answers={"/externalmodel/getlist": {"json": {"models": [MODEL]}}, "/manager/queue/install_model": {"status": 400, "text": "no space", **PLAIN_TEXT}, **QUEUE_IDLE}),
-    Message("model-unanswered", ("model-manager.js", '{ kind: "error", title: "Request to the queue failed"'), "Install of a model, and no answer comes",
-            MODEL_LIST, "error", "Request to the queue failed", ("The queue may still have taken it.", "Check the list before you try again.", "Failed to fetch"),
-            answers={"/externalmodel/getlist": {"json": {"models": [MODEL]}}, "/manager/queue/status": {"fails": True}}),
+    Message("model-queue-unreadable", ("model-manager.js", '{ kind: "error", title: "Request to the queue failed"'),
+            "Install of a model, and the answer about the queue cannot be read",
+            MODEL_LIST, "error", "Request to the queue failed",
+            ("The queue may still have taken it.", "Check the list before you try again.", "Unexpected end of JSON input"),
+            answers={"/externalmodel/getlist": {"json": {"models": [MODEL]}}, **QUEUE_UNREADABLE}),
     Message("model-failed", ("model-manager.js", "{ kind: outcomeKind(failures.length, total)"), "Install of a model, and the download fails",
             "window.onRequest = (request) => request.path == '/manager/queue/start' && setTimeout(() => api.dispatchEvent(new CustomEvent("
             "'cm-queue-status', {detail: {status: 'done', nodepack_result: {}, model_result: {[requested.find((r) => r.path == "
@@ -714,13 +707,34 @@ def test_a_save_that_fails_after_a_refresh_that_failed_says_the_snapshot_is_not_
     assert page.evaluate("errors") == ["TypeError: Failed to fetch"]
 
 
+MENU = {route: {"json": answer} for route, answer in ANSWERS.items()}
+VERSIONS = {"/comfyui_manager/comfyui_versions": {"json": {"versions": ["nightly", "v0.3.60"], "current": "v0.3.59"}}}
+SELECT_VERSION = MENU_BUTTON % ("Switch ComfyUI", "Switch ComfyUI") + """
+    await until(() => button('Select'));
+    button('Select').click();
+"""
+
+
+@pytest.mark.parametrize("server, script", [
+    ({**node_list(row_pack(state="enabled", **{"import-fail": True})), "/customnode/import_fail_info": {"fails": True}}, ROW_BUTTON % ".cn-btn-import-failed"),
+    ({GIT_URL: {"fails": True}}, f"const {{ install_via_git_url }} = await mod('common.js'); await install_via_git_url('{URL}');"),
+    ({PIP: {"fails": True}}, "const { install_pip } = await mod('common.js'); await install_pip('verify-package');"),
+    ({**MENU, **VERSIONS, "/comfyui_manager/comfyui_switch_version": {"fails": True}}, SELECT_VERSION),
+], ids=["import-failed", "git-url", "pip", "switch-version"])
+def test_a_click_whose_request_gets_no_answer_says_that_comfyui_does_not_answer(page, server, script):
+    prepare(page, server)
+    drive(page, script)
+
+    no_connection(page)
+
+
 @pytest.mark.parametrize("unanswered", ["/manager/queue/status", "/manager/queue/reset", "/manager/queue/install", "/manager/queue/start"])
 def test_an_install_of_a_row_whose_request_gets_no_answer_says_so_under_the_list_and_leaves_nothing_loading(page, unanswered):
     prepare(page, {**node_list(row_pack()), unanswered: {"fails": True}})
     drive(page, ROW_BUTTON % "button[mode=\"install\"]")
 
-    message(page, "Request to the queue failed")
-    assert page.locator(".cn-manager-message").inner_text() == "Request to the queue failed: Failed to fetch"
+    no_connection(page)
+    assert page.locator(".cn-manager-message").inner_text() == NO_CONNECTION
     assert page.locator(".cn-btn-loading").count() == 0
 
 
@@ -729,31 +743,37 @@ def test_an_install_of_a_model_whose_request_gets_no_answer_says_so_under_the_li
     prepare(page, {"/externalmodel/getlist": {"json": {"models": [MODEL]}}, **QUEUE_IDLE, unanswered: {"fails": True}})
     drive(page, MODEL_LIST)
 
-    message(page, "Request to the queue failed")
-    assert page.locator(".cmm-manager-message").inner_text() == "Request to the queue failed: Failed to fetch"
+    no_connection(page)
+    assert page.locator(".cmm-manager-message").inner_text() == NO_CONNECTION
     assert page.locator(".cmm-btn-loading").count() == 0
 
 
 @pytest.mark.parametrize("unanswered", ["/manager/queue/status", "/manager/queue/reset", "/manager/queue/uninstall", "/manager/queue/start"])
-def test_an_uninstall_whose_request_gets_no_answer_says_so(page, unanswered):
+def test_an_uninstall_whose_request_gets_no_answer_says_so_to_the_list_that_asked(page, unanswered):
     prepare(page, {**QUEUE_IDLE, unanswered: {"fails": True}})
-    drive(page, UNINSTALL)
+    drive(page, """
+        const { uninstallNodes } = await mod('common.js');
+        await uninstallNodes([{title: 'Some Pack', name: 'some-pack'}], {onError: (text) => window.said = text});
+    """)
 
-    message(page, "Request to the queue failed")
+    no_connection(page)
+    assert page.evaluate("said") == NO_CONNECTION
 
 
 def test_versions_that_get_no_answer_leave_the_list_usable(page):
     prepare(page, {**node_list(row_pack(version="1.0.0", cnr_latest="1.0.0")), "/customnode/versions/pack-x": {"fails": True}})
     drive(page, ROW_BUTTON % "button[mode=\"install\"]")
 
-    message(page, "Versions not loaded")
+    no_connection(page)
     assert page.locator(".cn-manager-keywords").is_enabled()
 
 
-@pytest.mark.parametrize("name, route", [("Update ComfyUI", "/manager/queue/update_comfyui"), ("Update All", "/manager/queue/update_all")])
-def test_an_update_that_gets_no_answer_leaves_the_buttons_of_the_menu_as_they_were(page, name, route):
-    prepare(page, {**{path: {"json": answer} for path, answer in ANSWERS.items()}, route: {"fails": True}})
+@pytest.mark.parametrize("name, route", [("Update ComfyUI", "/manager/queue/update_comfyui"), ("Update All", "/manager/queue/update_all"),
+                                         ("Switch ComfyUI", "/comfyui_manager/comfyui_versions")])
+def test_a_click_of_the_menu_that_gets_no_answer_leaves_the_buttons_of_the_menu_as_they_were(page, name, route):
+    prepare(page, {**MENU, route: {"fails": True}})
     drive(page, MENU_BUTTON % (name, name))
 
-    message(page, "Request to the queue failed")
+    no_connection(page)
     assert {"Update All", "Update ComfyUI", "Switch ComfyUI", "Restart"} <= set(page.locator("#cm-manager-dialog button:enabled").all_inner_texts())
+    assert page.get_by_role("button", name="Switch ComfyUI", exact=True).evaluate("button => button.style.backgroundColor") == ""

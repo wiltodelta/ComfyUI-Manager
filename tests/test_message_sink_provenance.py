@@ -376,8 +376,9 @@ class HtmlByDesignSinkTest(unittest.TestCase):
                 '`Failed to get workflow data: ${sanitizeHTML(String(result.error))}`);',
                 'res.status === 403 && res.detail ? sanitizeHTML(res.detail) : "Failed to get nodepack list.");',
                 '`Request to the queue failed: ${sanitizeHTML(exception.message)}`);',
+                'NO_CONNECTION);',
             },
-            "model-manager.js": {'`Request to the queue failed: ${sanitizeHTML(exception.message)}`);'},
+            "model-manager.js": {'`Request to the queue failed: ${sanitizeHTML(exception.message)}`);', 'NO_CONNECTION);'},
             "node-usage-analyzer.js": {'sanitizeHTML(String(result.error)));'},
         }
         for name, lineno, _receiver, method, arg in self.sites:

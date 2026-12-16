@@ -31,6 +31,7 @@ def switch(version, status, versions_status=200):
         const infoToast = (text) => shown.push('toast: ' + text);
         const customAlert = (text) => shown.push('alert: ' + text);
         const handle403Response = async () => shown.push('security level message');
+        const show_no_connection = (exception) => shown.push('no connection: ' + exception.message);
         %s
         await switchComfyUI();
         await chosen;
@@ -60,7 +61,7 @@ def test_a_switch_that_happened_sets_the_update_policy_of_the_version(version, u
     (403, "security level message"),
     (400, "alert: Failed to switch ComfyUI version."),
     (500, "alert: Failed to switch ComfyUI version."),
-    (None, "alert: Failed to switch ComfyUI version."),
+    (None, "no connection: Failed to fetch"),
 ], ids=["403", "400", "500", "no-answer"])
 def test_a_switch_that_did_not_happen_leaves_the_update_policy(version, status, shown):
     did = switch(version, status)
@@ -71,10 +72,11 @@ def test_a_switch_that_did_not_happen_leaves_the_update_policy(version, status, 
     assert did["shown"] == [shown]
 
 
-@pytest.mark.parametrize("versions_status", [400, None], ids=["400", "no-answer"])
-def test_without_the_list_of_versions_nothing_is_switched(versions_status):
+@pytest.mark.parametrize("versions_status, shown", [(400, "alert: Failed to fetch ComfyUI versions."), (None, "no connection: Failed to fetch")],
+                         ids=["400", "no-answer"])
+def test_without_the_list_of_versions_nothing_is_switched(versions_status, shown):
     did = switch("v0.3.60", 200, versions_status=versions_status)
 
     assert did["requested"] == []
-    assert did["shown"] == ["alert: Failed to fetch ComfyUI versions."]
+    assert did["shown"] == [shown]
     assert did["button_disabled"] is False
