@@ -9,7 +9,7 @@ import {
 	sanitizeHTML, textOfHTML, sanitizeUrl, infoToast, showTerminal, setNeedRestart,
 	storeColumnWidth, restoreColumnWidth, getTimeAgo, copyText, loadCss,
 	showPopover, hidePopover, getWorkflowNodeTypes, findPackageByCnrId, analyzeWorkflowUsage, createFlyover, leven,
-	generateUUID, getDialogTheme, failureOf, failureReason, outcomeKind
+	generateUUID, getDialogTheme, failureOf, failureReason, outcomeKind, NO_CONNECTION, show_no_connection
 } from  "./common.js";
 
 // https://cenfun.github.io/turbogrid/api.html
@@ -785,7 +785,6 @@ export class CustomNodesManager {
 			};
 		}
 
-		const name = textOfHTML(rowItem.title);
 		let response;
 		try {
 			response = await api.fetchApi(`/customnode/import_fail_info`, {
@@ -795,10 +794,11 @@ export class CustomNodesManager {
 									});
 		}
 		catch(exception) {
-			show_message({ kind: "error", title: "Import failed", text: "The error message could not be read.", lists: [{ items: [{ name, reason: String(exception) }] }] });
+			show_no_connection(exception);
 			return;
 		}
 
+		const name = textOfHTML(rowItem.title);
 		if(response.status == 400) {
 			show_message({ kind: "error", title: "Import failed", text: `'${name}' failed to load when ComfyUI started. No error message was recorded.` });
 			return;
@@ -1509,7 +1509,7 @@ export class CustomNodesManager {
 			}
 		}
 		catch(exception) {
-			show_message({ kind: "error", title: "Versions not loaded", text: "The versions of the nodepack could not be read from ComfyRegistry.", lists: [{ items: [{ name: textOfHTML(title), reason: String(exception) }] }] });
+			show_no_connection(exception);
 			return;
 		}
 		finally {
@@ -1556,7 +1556,14 @@ export class CustomNodesManager {
 	async installNodes(list, btn, title, selected_version) {
 		try {
 			let stats = await api.fetchApi('/manager/queue/status');
-			stats = await stats.json();
+			try {
+				stats = await stats.json();
+			}
+			catch(exception) {
+				this.showError(`Request to the queue failed: ${sanitizeHTML(exception.message)}`);
+				show_message({ kind: "error", title: "Request to the queue failed", text: "The queue may still have taken it.", hint: "Check the list before you try again.", detail: exception.message });
+				return;
+			}
 			if(stats.is_processing) {
 				customAlert(`[ComfyUI-Manager] There are already tasks in progress. Please try again after it is completed. (${stats.done_count}/${stats.total_count})`);
 				return;
@@ -1674,8 +1681,8 @@ export class CustomNodesManager {
 			}
 		}
 		catch(exception) {
-			this.showError(`Request to the queue failed: ${sanitizeHTML(exception.message)}`);
-			show_message({ kind: "error", title: "Request to the queue failed", text: "The queue may still have taken it.", hint: "Check the list before you try again.", detail: exception.message });
+			this.showError(NO_CONNECTION);
+			show_no_connection(exception);
 			this.element.querySelectorAll(".cn-btn-loading").forEach(button => button.classList.remove("cn-btn-loading"));
 			this.install_context = undefined;
 		}

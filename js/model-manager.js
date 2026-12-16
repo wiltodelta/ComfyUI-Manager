@@ -4,7 +4,7 @@ import {
 	manager_instance, rebootAPI,
 	fetchData, md5, icons, show_message, customAlert, infoToast, showTerminal,
 	storeColumnWidth, restoreColumnWidth, loadCss, formatSize, sizeToBytes,
-	sanitizeHTML, textOfHTML, safeHref, getDialogTheme, failureOf, outcomeKind
+	sanitizeHTML, textOfHTML, safeHref, getDialogTheme, failureOf, outcomeKind, NO_CONNECTION, show_no_connection
 } from  "./common.js";
 import { api } from "../../scripts/api.js";
 
@@ -432,7 +432,14 @@ export class ModelManager {
 		try {
 			let stats = await api.fetchApi('/manager/queue/status');
 
-			stats = await stats.json();
+			try {
+				stats = await stats.json();
+			}
+			catch(exception) {
+				this.showError(`Request to the queue failed: ${sanitizeHTML(exception.message)}`);
+				show_message({ kind: "error", title: "Request to the queue failed", text: "The queue may still have taken it.", hint: "Check the list before you try again.", detail: exception.message });
+				return;
+			}
 			if(stats.is_processing) {
 				customAlert(`[ComfyUI-Manager] There are already tasks in progress. Please try again after it is completed. (${stats.done_count}/${stats.total_count})`);
 				return;
@@ -502,8 +509,8 @@ export class ModelManager {
 			}
 		}
 		catch(exception) {
-			this.showError(`Request to the queue failed: ${sanitizeHTML(exception.message)}`);
-			show_message({ kind: "error", title: "Request to the queue failed", text: "The queue may still have taken it.", hint: "Check the list before you try again.", detail: exception.message });
+			this.showError(NO_CONNECTION);
+			show_no_connection(exception);
 			this.element.querySelectorAll(".cmm-btn-loading").forEach(button => button.classList.remove("cmm-btn-loading"));
 			this.install_context = undefined;
 		}

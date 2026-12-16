@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js"
-import { sleep, show_message, customConfirm, customAlert, failureReason } from "./common.js";
+import { sleep, show_message, show_no_connection, customConfirm, customAlert, failureReason } from "./common.js";
 import { GroupNodeConfig, GroupNodeHandler } from "../../extensions/core/groupNode.js";
 import { ComfyDialog, $el } from "../../scripts/ui.js";
 
@@ -237,7 +237,7 @@ async function save_as_component(node, version, author, prefix, nodename, packna
 			});
 	}
 	catch(exception) {
-		show_message({ kind: "error", title: "Component not saved", lists: [{ items: [{ name: component_name, reason: String(exception) }] }] });
+		show_no_connection(exception);
 		return;
 	}
 

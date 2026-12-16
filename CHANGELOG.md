@@ -2,24 +2,24 @@
 
 ## Unreleased
 
-### A click whose request gets no answer says so
+### A click whose request gets no answer says that ComfyUI does not answer
 
 When a request of a click got no answer, for example because ComfyUI was
 stopped, the page showed nothing. **IMPORT FAILED** of a row, **Install**,
 **Disable** and the other actions of a row and of a selection, **Install** of
 a model, **Uninstall** of the Node Usage Analyzer, **Install via Git URL**,
 **Install PIP packages**, **Update ComfyUI**, **Update All**, **Switch
-ComfyUI**, **Share** and **Save** of the component builder said nothing. **Install** of a
-registry nodepack left the Custom Nodes Manager loading, an action whose
-request failed after its first one left its button loading, **Update
-ComfyUI** and **Update All** left the buttons of the menu disabled, and
-**Switch ComfyUI** stayed grey. Each now shows the message it shows for a
-failed answer, and the list and the buttons are usable again. A message of
-the Manager's own dialog has the error as its reason; **Switch ComfyUI** and
-**Share** show their alert, which has none. An action of the queue shows
-**Request to the queue failed**,
-and the red line under the Custom Nodes Manager and the Model Manager says
-the same with the reason.
+ComfyUI**, **Share** and **Save** of the component builder said nothing.
+**Install** of a registry nodepack left the Custom Nodes Manager loading, an
+action whose request failed after its first one left its button loading,
+**Update ComfyUI** and **Update All** left the buttons of the menu disabled,
+and **Switch ComfyUI** stayed grey. Each now shows one and the same message,
+**No connection to ComfyUI**: ComfyUI does not answer, so this cannot be done
+now. The message asks to check that ComfyUI is running and has the error of
+the browser as its reason. An action on rows also says
+`No connection to ComfyUI` in the red line under its list, and the list and
+the buttons are usable again. A request that is answered with a refusal or an
+error keeps the message of that answer.
 
 ### A failed update gives back the local changes of a nodepack
 

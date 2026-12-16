@@ -177,6 +177,13 @@ export function show_message({ title, kind = "info", text, lists = [], detail, h
 	}
 }
 
+export const NO_CONNECTION = "No connection to ComfyUI";
+
+// For a request of a click that got no answer: ComfyUI is stopped, or this page cannot reach it.
+export function show_no_connection(exception) {
+	show_message({ kind: "error", title: NO_CONNECTION, text: "ComfyUI does not answer, so this cannot be done now.", hint: "Check that ComfyUI is running, then try again.", detail: exception.message });
+}
+
 const REFUSED_BY = {
 	comfyui_outdated: { kind: "error", title: "ComfyUI is outdated", reason: "Update ComfyUI to use the Manager." },
 	security_level: { kind: "warning", reason: "The security level of the Manager does not allow this action.", hint: "security_level in config.ini of the Manager decides what is allowed." },
@@ -347,7 +354,7 @@ export async function install_pip(packages) {
 		});
 	}
 	catch(exception) {
-		show_message({ kind: "error", title: "Pip packages not scheduled", lists: [{ items: [{ name: packages, reason: String(exception) }] }] });
+		show_no_connection(exception);
 		return;
 	}
 
@@ -385,7 +392,7 @@ export async function install_via_git_url(url) {
 		});
 	}
 	catch(exception) {
-		show_message({ kind: "error", title: "Nodepack not installed", lists: [{ items: [{ name: url, reason: String(exception) }] }] });
+		show_no_connection(exception);
 		return;
 	}
 
@@ -829,7 +836,15 @@ export async function uninstallNodes(nodeList, options = {}) {
 	try {
 		// Check if queue is busy
 		let stats = await api.fetchApi('/manager/queue/status');
-		stats = await stats.json();
+		try {
+			stats = await stats.json();
+		}
+		catch(exception) {
+			const errorMsg = `Request to the queue failed: ${sanitizeHTML(exception.message)}`;
+			onError(errorMsg);
+			show_message({ kind: "error", title: "Request to the queue failed", text: "The queue may still have taken it.", hint: "Check the list before you try again.", detail: exception.message });
+			return { success: false, error: errorMsg };
+		}
 		if (stats.is_processing) {
 			customAlert(`[ComfyUI-Manager] There are already tasks in progress. Please try again after it is completed. (${stats.done_count}/${stats.total_count})`);
 			return { success: false, error: 'Queue is busy' };
@@ -896,10 +911,9 @@ export async function uninstallNodes(nodeList, options = {}) {
 		}
 	}
 	catch(exception) {
-		const errorMsg = `Request to the queue failed: ${sanitizeHTML(exception.message)}`;
-		onError(errorMsg);
-		show_message({ kind: "error", title: "Request to the queue failed", text: "The queue may still have taken it.", hint: "Check the list before you try again.", detail: exception.message });
-		return { success: false, error: errorMsg };
+		onError(NO_CONNECTION);
+		show_no_connection(exception);
+		return { success: false, error: NO_CONNECTION };
 	}
 }
 

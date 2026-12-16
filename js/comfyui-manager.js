@@ -12,7 +12,7 @@ import {
 import {
 	free_models, install_pip, install_via_git_url, manager_instance,
 	rebootAPI, setManagerInstance, show_message, customAlert, customPrompt,
-	infoToast, showTerminal, setNeedRestart, handle403Response, outcomeKind
+	infoToast, showTerminal, setNeedRestart, handle403Response, outcomeKind, show_no_connection
 } from "./common.js";
 import { ComponentBuilderDialog, getPureName, load_components, set_component_policy } from "./components-manager.js";
 import { CustomNodesManager } from "./custom-nodes-manager.js";
@@ -500,7 +500,7 @@ async function updateComfyUI() {
 	}
 	catch(exception) {
 		reset_action_buttons();
-		show_message({ kind: "error", title: "Request to the queue failed", text: "The queue may still have taken it.", detail: exception.message });
+		show_no_connection(exception);
 	}
 }
 
@@ -636,8 +636,8 @@ async function switchComfyUI() {
 	try {
 		res = await api.fetchApi(`/comfyui_manager/comfyui_versions`, { cache: "no-store" });
 	}
-	catch {
-		customAlert('Failed to fetch ComfyUI versions.');
+	catch(exception) {
+		show_no_connection(exception);
 		return;
 	}
 	finally {
@@ -661,8 +661,8 @@ async function switchComfyUI() {
 			try {
 				response = await api.fetchApi('/comfyui_manager/comfyui_switch_version', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ver: selected_version }), cache: "no-store" });
 			}
-			catch {
-				customAlert('Failed to switch ComfyUI version.');
+			catch(exception) {
+				show_no_connection(exception);
 				return;
 			}
 			if (response.status == 200) {
@@ -815,7 +815,7 @@ async function updateAll(update_comfyui) {
 	}
 	catch(exception) {
 		reset_action_buttons();
-		show_message({ kind: "error", title: "Request to the queue failed", text: "The queue may still have taken it.", detail: exception.message });
+		show_no_connection(exception);
 	}
 }
 
