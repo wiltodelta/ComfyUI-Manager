@@ -2,7 +2,7 @@ import { api } from "../../scripts/api.js";
 import { app } from "../../scripts/app.js";
 import { $el, ComfyDialog } from "../../scripts/ui.js";
 import { YouMLShareDialog } from "./comfyui-share-youml.js";
-import { customAlert } from "./common.js";
+import { customAlert, show_no_connection } from "./common.js";
 
 export const SUPPORTED_OUTPUT_NODE_TYPES = [
 	"PreviewImage",
@@ -714,8 +714,8 @@ export class ShareDialog extends ComfyDialog {
 					})
 				});
 			}
-			catch {
-				customAlert("Failed to share your art. Please try again.");
+			catch(exception) {
+				show_no_connection(exception);
 				this.close();
 				return;
 			}

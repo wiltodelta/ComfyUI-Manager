@@ -177,6 +177,13 @@ export function show_message({ title, kind = "info", text, lists = [], detail, h
 	}
 }
 
+export const NO_CONNECTION = "No connection to ComfyUI";
+
+// For a request of a click that got no answer: ComfyUI is stopped, or this page cannot reach it.
+export function show_no_connection(exception) {
+	show_message({ kind: "error", title: NO_CONNECTION, text: "ComfyUI does not answer, so this cannot be done now.", hint: "Check that ComfyUI is running, then try again.", detail: exception.message });
+}
+
 const REFUSED_BY = {
 	security_level: { kind: "warning", reason: "The security level of the Manager does not allow this action.", hint: "security_level in config.ini of the Manager decides what is allowed." },
 	allow_git_url_install: flagRefusal("Install via Git URL", "allow_git_url_install"),
@@ -360,7 +367,7 @@ export async function install_pip(packages) {
 		});
 	}
 	catch(exception) {
-		show_message({ kind: "error", title: "Pip packages not scheduled", lists: [{ items: [{ name: packages, reason: String(exception) }] }] });
+		show_no_connection(exception);
 		return;
 	}
 
@@ -398,7 +405,7 @@ export async function install_via_git_url(url) {
 		});
 	}
 	catch(exception) {
-		show_message({ kind: "error", title: "Nodepack not installed", lists: [{ items: [{ name: url, reason: String(exception) }] }] });
+		show_no_connection(exception);
 		return;
 	}
 

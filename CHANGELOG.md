@@ -124,19 +124,19 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 ### Fixed
 
 - A click of the legacy UI whose request gets no answer, for example because
-  ComfyUI was stopped, says so. **IMPORT FAILED** of a row, **Install via Git
-  URL**, **Install PIP packages**, **Update ComfyUI**, **Update All**,
-  **Switch ComfyUI** and **Share** showed nothing; **Install** of a registry nodepack also
-  left the Custom Nodes Manager loading, and **Switch ComfyUI** stayed grey.
-  Each now shows the message it shows for a failed answer, and the list and
-  the buttons are usable again. A message of the Manager's own dialog has the
-  error as its reason; **Switch ComfyUI** and **Share** show their alert,
-  which has none. **Update
-  ComfyUI** and **Update All** show **Request to the queue failed**, as an
-  action on rows does. The red line under the Custom Nodes Manager and the
-  Model Manager said `Failed to submit installation request` after any action
-  whose request to the queue failed, such as **Disable**; it now says
-  `Request to the queue failed` and the reason.
+  ComfyUI was stopped, shows **No connection to ComfyUI**: ComfyUI does not
+  answer, so the action cannot be done now. The message is the same for every
+  click and has the reason the browser gives. **IMPORT FAILED** of a row,
+  **Install via Git URL**, **Install PIP packages**, **Update ComfyUI**,
+  **Update All**, **Switch ComfyUI** and **Share** showed nothing; **Install**
+  of a registry nodepack also left the Custom Nodes Manager loading, and
+  **Switch ComfyUI** stayed grey. The list and the buttons are usable again.
+  An action on rows of the Custom Nodes Manager, such as **Disable**, and
+  **Install** of a model showed **Request to the queue failed**; they show
+  **No connection to ComfyUI** too, and the red line under the list says the
+  same. After a request to the queue that was answered with an error, that
+  red line said `Failed to submit installation request` whatever the action
+  was; it now says `Request to the queue failed` and the reason.
 - A failed update gives back the local changes of a nodepack, on both servers,
   in `cm-cli update` and on both git backends. An update of a git nodepack,
   and an update of ComfyUI that pulls its branch, stashes the changes of the

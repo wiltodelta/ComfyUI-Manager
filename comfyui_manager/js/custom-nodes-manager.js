@@ -5,7 +5,7 @@ import { buildGuiFrameCustomHeader,  createSettingsCombo } from "./comfyui-gui-b
 
 import {
 	manager_instance, rebootAPI, install_via_git_url,
-	fetchData, md5, icons, show_message, customConfirm, customAlert, customPrompt,
+	fetchData, md5, icons, show_message, show_no_connection, NO_CONNECTION, customConfirm, customAlert, customPrompt,
 	sanitizeHTML, infoToast, showTerminal, setNeedRestart,
 	storeColumnWidth, restoreColumnWidth, getTimeAgo, copyText, loadCss,
 	showPopover, hidePopover, generateUUID, sanitizeUrl, leven, getDialogTheme, textOfHTML, failureReason, outcomeKind, refusedMessage
@@ -771,7 +771,6 @@ export class CustomNodesManager {
 			};
 		}
 
-		const name = textOfHTML(rowItem.title ?? '');
 		let response;
 		try {
 			response = await api.fetchApi(`/v2/customnode/import_fail_info`, {
@@ -781,10 +780,11 @@ export class CustomNodesManager {
 									});
 		}
 		catch(exception) {
-			show_message({ kind: "error", title: "Import failed", text: "The error message could not be read.", lists: [{ items: [{ name, reason: String(exception) }] }] });
+			show_no_connection(exception);
 			return;
 		}
 
+		const name = textOfHTML(rowItem.title ?? '');
 		if(response.status == 400) {
 			show_message({ kind: "error", title: "Import failed", text: `'${name}' failed to load when ComfyUI started. No error message was recorded.` });
 			return;
@@ -1562,7 +1562,7 @@ export class CustomNodesManager {
 			}
 		}
 		catch(exception) {
-			show_message({ kind: "error", title: "Versions not loaded", text: "The versions of the nodepack could not be read from ComfyRegistry.", lists: [{ items: [{ name: textOfHTML(title), reason: String(exception) }] }] });
+			show_no_connection(exception);
 			return;
 		}
 		finally {
@@ -1705,20 +1705,28 @@ export class CustomNodesManager {
 			this.batch_id = generateUUID();
 			batch['batch_id'] = this.batch_id;
 
-			let failed, reasons;
+			let failed, reasons, answered;
 			try {
-				const { data, error } = await fetchData(`/v2/manager/queue/batch`, {
+				const res = await api.fetchApi(`/v2/manager/queue/batch`, {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify(batch)
 				});
-				if (error) throw error;
+				answered = true;
+				if (res.status != 200) throw new Error(await failureReason(res));
+				const data = await res.json();
 				if (!Array.isArray(data?.failed)) throw new Error('Invalid batch response.');
 				({ failed, reasons = {} } = data);
 			} catch (error) {
-				errorMsg = `Request to the queue failed: ${sanitizeHTML(error.message)}`;
+				if (answered) {
+					errorMsg = `Request to the queue failed: ${sanitizeHTML(error.message)}`;
+					show_message({ kind: "error", title: "Request to the queue failed", text: "The queue may still have taken it.", hint: "Check the list before you try again.", detail: error.message });
+				}
+				else {
+					errorMsg = NO_CONNECTION;
+					show_no_connection(error);
+				}
 				this.showError(errorMsg);
-				show_message({ kind: "error", title: "Request to the queue failed", text: "The queue may still have taken it.", hint: "Check the list before you try again.", detail: error.message });
 				target.classList.remove("cn-btn-loading");
 				this.element.querySelectorAll(".cn-btn-loading").forEach(button => {
 					button.classList.remove("cn-btn-loading");

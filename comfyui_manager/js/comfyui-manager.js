@@ -11,7 +11,7 @@ import {
 } from "./comfyui-share-common.js";
 import {
 	free_models, install_pip, install_via_git_url, manager_instance,
-	rebootAPI, setManagerInstance, show_message, customAlert, customPrompt,
+	rebootAPI, setManagerInstance, show_message, show_no_connection, customAlert, customPrompt,
 	infoToast, showTerminal, setNeedRestart, generateUUID, outcomeKind, handle403Response
 } from "./common.js";
 import { CustomNodesManager } from "./custom-nodes-manager.js";
@@ -496,7 +496,7 @@ async function updateComfyUI() {
 	}
 	catch(exception) {
 		reset_action_buttons();
-		show_message({ kind: "error", title: "Request to the queue failed", text: "The queue may still have taken it.", detail: exception.message });
+		show_no_connection(exception);
 	}
 }
 
@@ -632,8 +632,8 @@ async function switchComfyUI() {
 	try {
 		res = await api.fetchApi(`/v2/comfyui_manager/comfyui_versions`, { cache: "no-store" });
 	}
-	catch {
-		customAlert('Failed to fetch ComfyUI versions.');
+	catch(exception) {
+		show_no_connection(exception);
 		return;
 	}
 	finally {
@@ -666,8 +666,8 @@ async function switchComfyUI() {
 					}),
 				});
 			}
-			catch {
-				customAlert('Failed to switch ComfyUI version.');
+			catch(exception) {
+				show_no_connection(exception);
 				return;
 			}
 			if (response.status == 200) {
@@ -816,7 +816,7 @@ async function updateAll(update_comfyui) {
 	}
 	catch(exception) {
 		reset_action_buttons();
-		show_message({ kind: "error", title: "Request to the queue failed", text: "The queue may still have taken it.", detail: exception.message });
+		show_no_connection(exception);
 	}
 }
 
