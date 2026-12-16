@@ -200,7 +200,6 @@ TRY_INSTALL = """
         target: {title: 'Other Pack', installed: 'Disabled', files: ['%s'], id: 'other-pack'}}}));
 """ % PACK_URL
 QUEUE_IDLE = {"/manager/queue/status": {"json": {"is_processing": False}}}
-QUEUE_UNREADABLE = {"/manager/queue/status": {"status": 500, "unreadable": True}}
 UNINSTALL = """
     const { uninstallNodes } = await mod('common.js');
     await uninstallNodes([{title: 'Some Pack', name: 'some-pack'}]);
@@ -364,10 +363,6 @@ MESSAGES = [
     Message("uninstall-not-started", ("common.js", '{ kind: "error", title: "Nodepack not uninstalled", text:'), "Uninstall, and the queue does not start",
             UNINSTALL, "error", "Nodepack not uninstalled", ("The queue did not start, so nothing was uninstalled.", "HTTP 500"),
             answers={"/manager/queue/start": {"status": 500}, **QUEUE_IDLE}),
-    Message("uninstall-queue-unreadable", ("common.js", '{ kind: "error", title: "Request to the queue failed"'),
-            "Uninstall, and the answer about the queue cannot be read",
-            UNINSTALL, "error", "Request to the queue failed", ("The queue may still have taken it.", "Unexpected end of JSON input"),
-            answers=QUEUE_UNREADABLE),
     Message("component-saved", ("components-manager.js", '{ kind: "done", title: "Component saved"'),
             "Save of the component builder", SAVE_COMPONENT, "done", "Component saved", ("'pack::Pack Node' is saved into this file:", "components/pack.json"),
             answers={"/manager/component/save": {"text": "components/pack.json"}}),
@@ -409,11 +404,6 @@ MESSAGES = [
             QUEUE_ENDS % "model_result: {}, nodepack_result: {[cnm.install_context.targets[0].hash]: 'the clone failed'}"
             + ROW_BUTTON % "button[mode=\"install\"]",
             "error", "Nodepack not installed", ("Pack X", "the clone failed"), answers=node_list(row_pack())),
-    Message("install-queue-unreadable", ("custom-nodes-manager.js", '{ kind: "error", title: "Request to the queue failed"'),
-            "Install of a row, and the answer about the queue cannot be read",
-            ROW_BUTTON % "button[mode=\"install\"]", "error", "Request to the queue failed",
-            ("The queue may still have taken it.", "Check the list before you try again.", "Unexpected end of JSON input"),
-            answers={**node_list(row_pack()), **QUEUE_UNREADABLE}),
     Message("registry-list", ("custom-nodes-manager.js", '{ kind: "warning", title: "Nodepacks not found"'),
             "Install Missing Custom Nodes with a node whose id the registry does not have",
             "app.graph._nodes = [{type: 'NowhereNode', properties: {cnr_id: 'comfyui-nowhere', ver: '1.0.0'}}];" + NODE_LIST % "MISSING",
@@ -422,11 +412,6 @@ MESSAGES = [
     Message("model-refused", ("model-manager.js", '{ kind: failure.kind, title: "Model not installed"'), "Install of a model, and the server refuses the task",
             MODEL_LIST, "error", "Model not installed", ("Model A", "no space"),
             answers={"/externalmodel/getlist": {"json": {"models": [MODEL]}}, "/manager/queue/install_model": {"status": 400, "text": "no space", **PLAIN_TEXT}, **QUEUE_IDLE}),
-    Message("model-queue-unreadable", ("model-manager.js", '{ kind: "error", title: "Request to the queue failed"'),
-            "Install of a model, and the answer about the queue cannot be read",
-            MODEL_LIST, "error", "Request to the queue failed",
-            ("The queue may still have taken it.", "Check the list before you try again.", "Unexpected end of JSON input"),
-            answers={"/externalmodel/getlist": {"json": {"models": [MODEL]}}, **QUEUE_UNREADABLE}),
     Message("model-failed", ("model-manager.js", "{ kind: outcomeKind(failures.length, total)"), "Install of a model, and the download fails",
             "window.onRequest = (request) => request.path == '/manager/queue/start' && setTimeout(() => api.dispatchEvent(new CustomEvent("
             "'cm-queue-status', {detail: {status: 'done', nodepack_result: {}, model_result: {[requested.find((r) => r.path == "

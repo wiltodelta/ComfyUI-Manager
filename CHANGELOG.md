@@ -18,8 +18,7 @@ and **Switch ComfyUI** stayed grey. Each now shows one and the same message,
 now. The message asks to check that ComfyUI is running and has the error of
 the browser as its reason. An action on rows also says
 `No connection to ComfyUI` in the red line under its list, and the list and
-the buttons are usable again. A request that is answered with a refusal or an
-error keeps the message of that answer.
+the buttons are usable again.
 
 ### A failed update gives back the local changes of a nodepack
 
